@@ -1,0 +1,49 @@
+# When you push a tag like v1.0.0, GitHub builds the app for
+# Windows, Mac and Linux and attaches the files to a Release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: pip install -r requirements.txt pytest pyinstaller
+
+      - name: Run tests
+        run: pytest
+
+      - name: Build
+        run: pyinstaller calculator.spec
+
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive dist/Calculator.exe Calculator-windows.zip
+
+      - name: Zip (Mac)
+        if: runner.os == 'macOS'
+        run: cd dist && zip -r ../Calculator-mac.zip Calculator.app
+
+      - name: Zip (Linux)
+        if: runner.os == 'Linux'
+        run: cd dist && zip ../Calculator-linux.zip Calculator
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: Calculator-*.zip
